@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Add Supplier | ProcureFlow{% endblock %}
+
+{% block content %}
+<nav aria-label="Breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'supplier_list' %}" class="text-decoration-none">Suppliers</a></li>
+    <li class="breadcrumb-item active">Add supplier</li>
+  </ol>
+</nav>
+<h1 class="pf-h1 mb-4">Add new supplier</h1>
+
+<div class="pf-card p-4" style="max-width: 760px;">
+  <form method="post">
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-md-7">
+        <label class="pf-label mb-1">Supplier legal name <span class="text-danger">*</span></label>
+        {{ form.name }}
+      </div>
+      <div class="col-md-5">
+        <label class="pf-label mb-1">Australian Business Number (ABN)</label>
+        {{ form.abn }}
+      </div>
+      <div class="col-md-4">
+        <label class="pf-label mb-1">Category</label>
+        {{ form.category }}
+      </div>
+      <div class="col-md-4">
+        <label class="pf-label mb-1">Default lead time (days)</label>
+        {{ form.default_lead_time_days }}
+      </div>
+      <div class="col-md-4">
+        <label class="pf-label mb-1">Status</label>
+        {{ form.status }}
+      </div>
+      <div class="col-12">
+        <label class="pf-label mb-1">Quotation contact email</label>
+        {{ form.contact_email }}
+      </div>
+    </div>
+    <hr class="my-4">
+    <div class="d-flex justify-content-end gap-2">
+      <a href="{% url 'supplier_list' %}" class="btn btn-pf-secondary">Cancel</a>
+      <button type="submit" class="btn btn-pf-primary px-4">Save supplier</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Suppliers Directory | ProcureFlow{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="pf-h1 mb-1">Supplier Directory</h1>
+    <p class="text-muted mb-0">Approved and monitored vendors available for quotation comparison.</p>
+  </div>
+  <a href="{% url 'supplier_create' %}" class="btn btn-pf-primary">
+    <i class="bi bi-plus-lg me-1"></i>Add supplier
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4">
+    <div class="pf-card p-3">
+      <div class="small text-muted fw-medium mb-1">Total suppliers</div>
+      <div class="fw-bold fs-4">{{ total_suppliers }}</div>
+      <div class="small" style="color: var(--pf-primary);">Registered vendors</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="pf-card p-3">
+      <div class="small text-muted fw-medium mb-1">Active vendors</div>
+      <div class="fw-bold fs-4" style="color: var(--pf-success);">{{ active_count }}</div>
+      <div class="small" style="color: var(--pf-success);">Cleared for new orders</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="pf-card p-3">
+      <div class="small text-muted fw-medium mb-1">On probation</div>
+      <div class="fw-bold fs-4" style="color: var(--pf-warning);">{{ probation_count }}</div>
+      <div class="small" style="color: var(--pf-warning);">Monitored delivery SLA</div>
+    </div>
+  </div>
+</div>
+
+<form method="get" class="pf-card p-3 mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="search" name="q" value="{{ request.GET.q }}" class="form-control pf-input" placeholder="Search supplier name, ABN, or email">
+    </div>
+    <div class="col-6 col-md-3">
+      <select name="category" class="form-select pf-input">
+        <option value="">Category: All</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if request.GET.category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <select name="status" class="form-select pf-input">
+        <option value="">Status: All</option>
+        <option value="ACTIVE" {% if request.GET.status == "ACTIVE" %}selected{% endif %}>Active</option>
+        <option value="PROBATION" {% if request.GET.status == "PROBATION" %}selected{% endif %}>Probation</option>
+        <option value="INACTIVE" {% if request.GET.status == "INACTIVE" %}selected{% endif %}>Inactive</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-pf-primary w-100">Filter</button>
+      <a href="{% url 'supplier_list' %}" class="btn btn-pf-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="pf-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table pf-table mb-0">
+      <thead>
+        <tr>
+          <th>Supplier</th>
+          <th>Category</th>
+          <th>Default Lead Time</th>
+          <th>Avg Scorecard</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sup in suppliers %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ sup.name }}</div>
+              <div class="small text-muted">ABN: {{ sup.abn|default:"N/A" }} &middot; {{ sup.contact_email }}</div>
+            </td>
+            <td class="text-muted">{{ sup.category }}</td>
+            <td>{{ sup.default_lead_time_days }} days</td>
+            <td class="fw-bold">{% if sup.average_score %}{{ sup.average_score }} / 5.00{% else %}—{% endif %}</td>
+            <td>
+              {% if sup.status == "ACTIVE" %}
+                <span class="pf-chip chip-approved">Active</span>
+              {% elif sup.status == "PROBATION" %}
+                <span class="pf-chip chip-returned">Probation</span>
+              {% else %}
+                <span class="pf-chip chip-draft">Inactive</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center py-4 text-muted">No suppliers match the current filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

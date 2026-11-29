@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Approval Queue | ProcureFlow{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="pf-h1 mb-1">Approval Queue</h1>
+  <p class="text-muted mb-0">Requests waiting for your decision, sorted by required date.</p>
+</div>
+
+<!-- 4 Stat Cards (Figma Screen 4) -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="pf-card p-3 h-100">
+      <div class="small text-muted fw-medium mb-1">Pending</div>
+      <div class="fw-bold fs-4">{{ pending_count }}</div>
+      <div class="small" style="color: var(--pf-primary);">Awaiting your decision</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="pf-card p-3 h-100">
+      <div class="small text-muted fw-medium mb-1">Overdue</div>
+      <div class="fw-bold fs-4" style="color: var(--pf-danger);">{{ overdue_count }}</div>
+      <div class="small" style="color: var(--pf-danger);">Past required date</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="pf-card p-3 h-100">
+      <div class="small text-muted fw-medium mb-1">Total value</div>
+      <div class="fw-bold fs-4">${{ total_value|floatformat:0 }}</div>
+      <div class="small text-muted">Across pending requests</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="pf-card p-3 h-100">
+      <div class="small text-muted fw-medium mb-1">Avg. turnaround</div>
+      <div class="fw-bold fs-4">1.6 days</div>
+      <div class="small" style="color: var(--pf-success);">Down from 4.2 days</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="get" class="pf-card p-3 mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="search" name="q" value="{{ request.GET.q }}" class="form-control pf-input" placeholder="Search requester or request ID">
+    </div>
+    <div class="col-6 col-md-3">
+      <select name="dept" class="form-select pf-input">
+        <option value="">Department: All</option>
+        {% for d in departments %}
+          <option value="{{ d }}" {% if request.GET.dept == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <select name="flag" class="form-select pf-input">
+        <option value="">Flag: All</option>
+        <option value="OVERDUE" {% if request.GET.flag == "OVERDUE" %}selected{% endif %}>Overdue</option>
+        <option value="DUE_SOON" {% if request.GET.flag == "DUE_SOON" %}selected{% endif %}>Due soon</option>
+        <option value="ON_TRACK" {% if request.GET.flag == "ON_TRACK" %}selected{% endif %}>On track</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-pf-primary w-100">Filter</button>
+      <a href="{% url 'approval_queue' %}" class="btn btn-pf-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<!-- Queue Table -->
+<div class="pf-card overflow-hidden mb-3">
+  <div class="table-responsive">
+    <table class="table pf-table mb-0">
+      <thead>
+        <tr>
+          <th>Request ID</th>
+          <th>Requester</th>
+          <th>Department</th>
+          <th>Amount</th>
+          <th>Required By</th>
+          <th>Flag</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pr in queue %}
+          <tr>
+            <td class="fw-semibold">{{ pr.code }}</td>
+            <td>
+              <div class="fw-medium">{{ pr.requester_name }}</div>
+              <div class="small text-muted">{{ pr.title }}</div>
+            </td>
+            <td class="text-muted">{{ pr.department }}</td>
+            <td class="fw-semibold">${{ pr.estimated_cost|floatformat:2 }}</td>
+            <td class="text-muted">{{ pr.required_by|date:"d M Y"|default:"—" }}</td>
+            <td>
+              {% if pr.sla_flag == "OVERDUE" %}
+                <span class="pf-chip chip-overdue">Overdue</span>
+              {% elif pr.sla_flag == "DUE_SOON" %}
+                <span class="pf-chip chip-due-soon">Due soon</span>
+              {% else %}
+                <span class="pf-chip chip-on-track">On track</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a href="{% url 'request_detail' pr.code %}"
+                 class="btn {% if pr.sla_flag == 'OVERDUE' %}btn-pf-primary{% else %}btn-pf-secondary{% endif %} btn-sm px-3">
+                Review
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center py-4 text-muted">No pending requests awaiting approval.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="pf-info-banner">
+  <i class="bi bi-info-circle-fill me-2"></i>
+  Requests above $5,000 go to Finance for a second approval after you approve them.
+</div>
+{% endblock %}

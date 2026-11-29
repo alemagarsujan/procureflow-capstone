@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}My Requests | ProcureFlow{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="pf-h1 mb-1">My Requests</h1>
+    <p class="text-muted mb-0">Track the status of every purchase request you have raised.</p>
+  </div>
+  <a href="{% url 'request_create' %}" class="btn btn-pf-primary">
+    <i class="bi bi-plus-lg me-1"></i>New request
+  </a>
+</div>
+
+<!-- 4 Stat Cards (Figma Screen 2) -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="pf-card p-3 h-100">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="rounded-2 d-inline-flex align-items-center justify-content-center" style="width:26px;height:26px;background:#EEF4FF;color:var(--pf-primary);">
+          <i class="bi bi-file-earmark-text"></i>
+        </span>
+        <span class="small text-muted fw-medium">Total requests</span>
+      </div>
+      <div class="fw-bold fs-4">{{ total_count }}</div>
+      <div class="small" style="color: var(--pf-primary);">Active in system</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="pf-card p-3 h-100">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="rounded-2 d-inline-flex align-items-center justify-content-center" style="width:26px;height:26px;background:#FEF3C7;color:var(--pf-warning);">
+          <i class="bi bi-clock"></i>
+        </span>
+        <span class="small text-muted fw-medium">Awaiting approval</span>
+      </div>
+      <div class="fw-bold fs-4">{{ awaiting_count }}</div>
+      <div class="small" style="color: var(--pf-warning);">In manager / finance queue</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="pf-card p-3 h-100">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="rounded-2 d-inline-flex align-items-center justify-content-center" style="width:26px;height:26px;background:#E7F6EC;color:var(--pf-success);">
+          <i class="bi bi-check-lg"></i>
+        </span>
+        <span class="small text-muted fw-medium">Approved</span>
+      </div>
+      <div class="fw-bold fs-4">{{ approved_count }}</div>
+      <div class="small" style="color: var(--pf-success);">Cleared for ordering</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="pf-card p-3 h-100">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="rounded-2 d-inline-flex align-items-center justify-content-center" style="width:26px;height:26px;background:#F3ECFE;color:var(--pf-accent);">
+          <i class="bi bi-currency-dollar"></i>
+        </span>
+        <span class="small text-muted fw-medium">Approved spend</span>
+      </div>
+      <div class="fw-bold fs-4">${{ month_spend|floatformat:0 }}</div>
+      <div class="small text-muted">Within department budget</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="get" class="pf-card p-3 mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <div class="input-group">
+        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+        <input type="search" name="q" value="{{ request.GET.q }}" class="form-control pf-input border-start-0" placeholder="Search by request ID or title">
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <select name="status" class="form-select pf-input">
+        <option value="">Status: All</option>
+        {% for val, lbl in status_choices %}
+          <option value="{{ val }}" {% if request.GET.status == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <select name="category" class="form-select pf-input">
+        <option value="">Category: All</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if request.GET.category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-pf-primary w-100">Filter</button>
+      <a href="{% url 'my_requests' %}" class="btn btn-pf-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<!-- Desktop Table (>= 768px) -->
+<div class="pf-card overflow-hidden d-none d-md-block">
+  <div class="table-responsive">
+    <table class="table pf-table mb-0">
+      <thead>
+        <tr>
+          <th>Request ID</th>
+          <th>Title</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Required By</th>
+          <th>Last Updated</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pr in requests %}
+          <tr>
+            <td class="fw-semibold">{{ pr.code }}</td>
+            <td>
+              <a href="{% url 'request_detail' pr.code %}" class="text-decoration-none fw-medium" style="color: var(--pf-text);">
+                {{ pr.title }}
+              </a>
+            </td>
+            <td class="fw-semibold">${{ pr.estimated_cost|floatformat:2 }}</td>
+            <td>
+              <span class="pf-chip chip-{{ pr.status|lower }}">{{ pr.get_status_display }}</span>
+            </td>
+            <td class="text-muted">{{ pr.required_by|date:"d M Y"|default:"—" }}</td>
+            <td class="text-muted">{{ pr.updated_at|timesince }} ago</td>
+            <td class="text-end">
+              <a href="{% url 'request_detail' pr.code %}" class="btn btn-pf-secondary btn-sm py-1 px-3">View</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center py-4 text-muted">No purchase requests match your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Mobile Cards (< 768px) -->
+<div class="d-md-none d-flex flex-column gap-2">
+  {% for pr in requests %}
+    <div class="pf-card p-3">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <span class="pf-caption">{{ pr.code }}</span>
+          <h2 class="pf-h2 mb-0">{{ pr.title }}</h2>
+        </div>
+        <span class="pf-chip chip-{{ pr.status|lower }}">{{ pr.get_status_display }}</span>
+      </div>
+      <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+        <span class="fw-bold">${{ pr.estimated_cost|floatformat:2 }}</span>
+        <a href="{% url 'request_detail' pr.code %}" class="btn btn-pf-secondary btn-sm">Open</a>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

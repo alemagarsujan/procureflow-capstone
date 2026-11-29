@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Quotations & Weighted Scorecard | ProcureFlow{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="pf-h1 mb-1">Compare quotations: {{ pr.title }}</h1>
+    <p class="text-muted mb-0">
+      {{ pr.code }} &middot; Category: {{ pr.category }} &middot; Budget: ${{ pr.estimated_cost|floatformat:2 }} &middot;
+      Weights: <strong>Cost 40%</strong>, <strong>Delivery 30%</strong>, <strong>Quality 20%</strong>, <strong>Service 10%</strong>
+    </p>
+  </div>
+  <span class="pf-chip chip-{{ pr.status|lower }}">{{ pr.get_status_display }}</span>
+</div>
+
+<div class="pf-card overflow-hidden mb-4">
+  <form method="post" id="scorecardForm">
+    {% csrf_token %}
+    <div class="table-responsive">
+      <table class="table pf-table mb-0">
+        <thead>
+          <tr>
+            <th>Select</th>
+            <th>Supplier</th>
+            <th>Quoted Price</th>
+            <th>Lead Time</th>
+            <th>Cost (40%)</th>
+            <th>Delivery (30%)</th>
+            <th>Quality (20%)</th>
+            <th>Service (10%)</th>
+            <th>Weighted Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for q in quotations %}
+            <tr style="{% if forloop.first %}background-color: #F2FBF5;{% endif %}">
+              <td>
+                <input class="form-check-input" type="radio" name="selected_quote_id"
+                       value="{{ q.id }}" data-is-top="{% if forloop.first %}1{% else %}0{% endif %}"
+                       {% if q.is_selected or forloop.first %}checked{% endif %}>
+              </td>
+              <td>
+                <div class="fw-bold">
+                  {{ q.supplier.name }}
+                  {% if forloop.first %}
+                    <span class="pf-chip chip-approved ms-1">Top score</span>
+                  {% endif %}
+                </div>
+                <div class="small text-muted">ABN: {{ q.supplier.abn }}</div>
+              </td>
+              <td class="fw-semibold">${{ q.quoted_price|floatformat:2 }}</td>
+              <td>{{ q.lead_time_days }} days</td>
+              <td>{{ q.cost_score|floatformat:2 }}</td>
+              <td>{{ q.delivery_score }} / 5</td>
+              <td>{{ q.quality_score }} / 5</td>
+              <td>{{ q.service_score }} / 5</td>
+              <td>
+                <span class="fw-bold fs-6" style="color: {% if forloop.first %}var(--pf-success){% else %}var(--pf-text){% endif %};">
+                  {{ q.weighted_total|floatformat:2 }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="p-4 border-top" style="background: #FAFBFD;">
+      <label for="deviationReason" class="pf-label mb-1">
+        Reason for choosing a lower-scored supplier <span id="devReqBadge" class="text-muted fw-normal">(required only if not selecting the top score)</span>
+      </label>
+      <textarea id="deviationReason" name="deviation_reason" rows="2" class="form-control pf-input mb-3"
+                placeholder="e.g., Top-scored supplier cannot meet the required delivery address by deadline...">{{ pr.deviation_reason }}</textarea>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="small text-muted">
+          <i class="bi bi-calculator me-1"></i>Formula: Cost score = (lowest price &divide; supplier price) &times; 5
+        </span>
+        <button type="submit" class="btn btn-pf-primary px-4">Confirm supplier selection</button>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const radios = document.querySelectorAll('input[name="selected_quote_id"]');
+const devBadge = document.getElementById('devReqBadge');
+radios.forEach(r => {
+  r.addEventListener('change', () => {
+    if (r.dataset.isTop === '0') {
+      devBadge.innerHTML = '<span class="text-danger fw-semibold">* Mandatory — deviation from top score detected</span>';
+    } else {
+      devBadge.innerHTML = '(required only if not selecting the top score)';
+    }
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ProcureFlow{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --pf-primary: #3465CE;
+      --pf-primary-dark: #2D52BC;
+      --pf-primary-soft: #EEF4FF;
+      --pf-text: #171D2B;
+      --pf-muted: #6B7688;
+      --pf-border: #E4E7EC;
+      --pf-bg: #F4F5F9;
+      --pf-success: #2F9A56;
+      --pf-warning: #C77D26;
+      --pf-danger: #C03936;
+      --pf-accent: #7A47D0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--pf-bg);
+      color: var(--pf-text);
+      font-size: 14px;
+    }
+
+    /* Typography scale from ProcureFlow UI Kit */
+    .pf-h1 { font-size: 26px; font-weight: 700; color: var(--pf-text); letter-spacing: -0.02em; }
+    .pf-h2 { font-size: 17px; font-weight: 700; color: var(--pf-text); }
+    .pf-label { font-size: 13px; font-weight: 600; color: var(--pf-text); }
+    .pf-caption { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pf-muted); }
+
+    /* Top Navigation Bar (Figma UI Kit) */
+    .pf-navbar {
+      background-color: #FFFFFF;
+      border-bottom: 1px solid var(--pf-border);
+      min-height: 60px;
+    }
+    .pf-logo-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background-color: var(--pf-primary);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pf-nav-pill {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--pf-muted);
+      padding: 7px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .pf-nav-pill:hover {
+      color: var(--pf-text);
+      background-color: #F8FAFC;
+    }
+    .pf-nav-pill.active {
+      background-color: var(--pf-primary-soft);
+      color: var(--pf-primary);
+      font-weight: 600;
+    }
+
+    /* Buttons */
+    .btn-pf-primary {
+      background-color: var(--pf-primary);
+      border-color: var(--pf-primary);
+      color: #FFFFFF;
+      font-weight: 600;
+      font-size: 13.5px;
+      border-radius: 8px;
+      padding: 8px 16px;
+    }
+    .btn-pf-primary:hover {
+      background-color: var(--pf-primary-dark);
+      border-color: var(--pf-primary-dark);
+      color: #FFFFFF;
+    }
+    .btn-pf-secondary {
+      background-color: #FFFFFF;
+      border: 1px solid var(--pf-border);
+      color: var(--pf-text);
+      font-weight: 600;
+      font-size: 13.5px;
+      border-radius: 8px;
+      padding: 8px 16px;
+    }
+    .btn-pf-secondary:hover {
+      background-color: #F8FAFC;
+      border-color: #CBD5E1;
+    }
+    .btn-pf-approve {
+      background-color: var(--pf-success);
+      border-color: var(--pf-success);
+      color: #FFFFFF;
+      font-weight: 600;
+      font-size: 13.5px;
+      border-radius: 8px;
+      padding: 8px 18px;
+    }
+    .btn-pf-approve:hover { background-color: #268247; color: #FFFFFF; }
+    .btn-pf-reject {
+      background-color: #FFFFFF;
+      border: 1px solid #F1B5B4;
+      color: var(--pf-danger);
+      font-weight: 600;
+      font-size: 13.5px;
+      border-radius: 8px;
+      padding: 8px 18px;
+    }
+    .btn-pf-reject:hover { background-color: #FEF2F2; color: var(--pf-danger); }
+
+    /* Cards & Inputs */
+    .pf-card {
+      background-color: #FFFFFF;
+      border: 1px solid var(--pf-border);
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+    }
+    .pf-input {
+      border: 1px solid var(--pf-border);
+      border-radius: 8px;
+      font-size: 14px;
+      padding: 8px 12px;
+    }
+    .pf-input:focus {
+      border-color: var(--pf-primary);
+      box-shadow: 0 0 0 3px rgba(52, 101, 206, 0.14);
+    }
+
+    /* Info Banner */
+    .pf-info-banner {
+      background-color: #EFF5FF;
+      border: 1px solid #CFE0FF;
+      color: #1E429F;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* Status Chips (Figma UI Kit: dot + text, >= 4.5:1 contrast) */
+    .pf-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .pf-chip::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: currentColor;
+    }
+    .chip-draft     { background: #F1F5F9; color: #475569; }
+    .chip-submitted { background: #EBF2FE; color: #2451B5; }
+    .chip-returned  { background: #FEF3C7; color: #9A5B0B; }
+    .chip-approved  { background: #E7F6EC; color: #1E6B38; }
+    .chip-rejected  { background: #FEECEC; color: #A62624; }
+    .chip-ordered   { background: #F3ECFE; color: #6331B5; }
+    .chip-completed { background: #E6F7F2; color: #156B54; }
+    .chip-overdue   { background: #FEECEC; color: #A62624; }
+    .chip-due-soon  { background: #FEF3C7; color: #9A5B0B; }
+    .chip-on-track  { background: #E7F6EC; color: #1E6B38; }
+
+    /* Table styling */
+    .pf-table th {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--pf-muted);
+      background-color: #FAFBFD;
+      border-bottom: 1px solid var(--pf-border);
+      padding: 11px 16px;
+    }
+    .pf-table td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--pf-border);
+      vertical-align: middle;
+      font-size: 13.5px;
+    }
+    .pf-table tbody tr:last-child td { border-bottom: none; }
+    .pf-table tbody tr:hover { background-color: #FAFBFD; }
+  </style>
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <header class="pf-navbar sticky-top">
+    <div class="container-xl d-flex align-items-center justify-content-between py-2">
+      <div class="d-flex align-items-center gap-3">
+        <!-- Mobile offcanvas toggle (< 768px) -->
+        <button class="btn btn-pf-secondary btn-sm d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNavDrawer" aria-label="Open menu">
+          <i class="bi bi-list fs-5"></i>
+        </button>
+
+        <a href="{% url 'dashboard' %}" class="d-flex align-items-center gap-2 text-decoration-none">
+          <span class="pf-logo-badge">P</span>
+          <span class="fw-bold fs-6" style="color: var(--pf-text);">ProcureFlow</span>
+        </a>
+
+        <!-- Desktop horizontal role-based nav -->
+        <nav aria-label="Primary navigation" class="d-none d-md-flex align-items-center gap-1 ms-3">
+          {% for item in menu_items %}
+            <a href="{% url item.url_name %}" class="pf-nav-pill {% if item.active %}active{% endif %}">
+              {{ item.label }}
+            </a>
+          {% endfor %}
+        </nav>
+      </div>
+
+      <div class="d-flex align-items-center gap-3">
+        <a href="{% url 'approval_queue' %}" class="position-relative text-decoration-none text-muted d-none d-sm-inline-flex align-items-center" title="Pending approvals">
+          <i class="bi bi-bell fs-5"></i>
+          {% if pending_badge_count > 0 %}
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill" style="background-color: var(--pf-danger); font-size: 10px;">
+              {{ pending_badge_count }}
+            </span>
+          {% endif %}
+        </a>
+
+        <div class="d-flex align-items-center gap-2 border-start ps-3">
+          <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+               style="width: 32px; height: 32px; background: var(--pf-primary-soft); color: var(--pf-primary); font-size: 12px;">
+            {{ user.first_name|default:user.username|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}
+          </div>
+          <div class="d-none d-lg-block lh-sm">
+            <div class="fw-semibold" style="font-size: 13px;">{{ user.get_full_name|default:user.username }}</div>
+            <div style="font-size: 11px; color: var(--pf-muted);">{{ primary_role }}</div>
+          </div>
+          <form method="post" action="{% url 'logout' %}" class="ms-1 m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-pf-secondary btn-sm py-1 px-2" title="Sign out">
+              <i class="bi bi-box-arrow-right"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Offcanvas Drawer (< 768px) -->
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileNavDrawer" aria-labelledby="mobileNavDrawerLabel">
+    <div class="offcanvas-header border-bottom">
+      <div class="d-flex align-items-center gap-2" id="mobileNavDrawerLabel">
+        <span class="pf-logo-badge">P</span>
+        <span class="fw-bold">ProcureFlow</span>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div class="mb-3 pb-2 border-bottom">
+        <div class="fw-semibold">{{ user.get_full_name|default:user.username }}</div>
+        <div class="small text-muted">{{ primary_role }}</div>
+      </div>
+      <nav class="nav flex-column gap-1">
+        {% for item in menu_items %}
+          <a href="{% url item.url_name %}" class="pf-nav-pill {% if item.active %}active{% endif %}">
+            <i class="bi {{ item.icon }} me-2"></i>{{ item.label }}
+          </a>
+        {% endfor %}
+      </nav>
+    </div>
+  </div>
+  {% endif %}
+
+  <main class="{% if user.is_authenticated %}container-xl py-4{% endif %}">
+    {% if messages and user.is_authenticated %}
+      {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show rounded-3 mb-3" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

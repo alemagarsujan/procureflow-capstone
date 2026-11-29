@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}New purchase request | ProcureFlow{% endblock %}
+
+{% block content %}
+<nav aria-label="Breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'my_requests' %}" class="text-decoration-none">My Requests</a></li>
+    <li class="breadcrumb-item active">New request</li>
+  </ol>
+</nav>
+<h1 class="pf-h1 mb-4">New purchase request</h1>
+
+<div class="row g-4">
+  <!-- Left 8 cols: Request details form -->
+  <div class="col-lg-8">
+    <div class="pf-card p-4">
+      <h2 class="pf-h2 mb-1">Request details</h2>
+      <p class="small text-muted mb-4">Fields marked <span class="text-danger">*</span> are required.</p>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="{{ form.category.id_for_label }}" class="pf-label mb-1">Category <span class="text-danger">*</span></label>
+            {{ form.category }}
+          </div>
+          <div class="col-md-6">
+            <label for="{{ form.department.id_for_label }}" class="pf-label mb-1">Department</label>
+            {{ form.department }}
+          </div>
+
+          <div class="col-12">
+            <label for="{{ form.title.id_for_label }}" class="pf-label mb-1">Description <span class="text-danger">*</span></label>
+            {{ form.title }}
+            {% if form.title.errors %}
+              <div class="invalid-feedback d-block">{{ form.title.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-md-4">
+            <label for="{{ form.quantity.id_for_label }}" class="pf-label mb-1">Quantity <span class="text-danger">*</span></label>
+            {{ form.quantity }}
+            {% if form.quantity.errors %}
+              <div class="invalid-feedback d-block">{{ form.quantity.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-md-4">
+            <label for="{{ form.estimated_cost.id_for_label }}" class="pf-label mb-1">Estimated cost (AUD) <span class="text-danger">*</span></label>
+            {{ form.estimated_cost }}
+            {% if form.estimated_cost.errors %}
+              <div class="invalid-feedback d-block">{{ form.estimated_cost.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-md-4">
+            <label for="{{ form.required_by.id_for_label }}" class="pf-label mb-1">Required by <span class="text-danger">*</span></label>
+            {{ form.required_by }}
+            {% if form.required_by.errors %}
+              <div class="invalid-feedback d-block">{{ form.required_by.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-12">
+            <label for="{{ form.justification.id_for_label }}" class="pf-label mb-1">Justification <span class="text-danger">*</span></label>
+            {{ form.justification }}
+            {% if form.justification.errors %}
+              <div class="invalid-feedback d-block">{{ form.justification.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="col-12">
+            <label for="attachmentLabel" class="pf-label mb-1">Attachments</label>
+            <div class="p-3 rounded-3 text-center" style="background: #F4F8FF; border: 1.5px dashed #B6D0FE;">
+              <div class="fw-semibold" style="color: var(--pf-primary); font-size: 13px;">
+                <i class="bi bi-cloud-arrow-up me-1"></i>Drop quotes or specifications here
+              </div>
+              <div class="small text-muted mb-2">PDF, JPG or PNG, up to 10 MB</div>
+              <input type="text" id="attachmentLabel" name="attachment_label" class="form-control form-control-sm mx-auto" style="max-width: 340px;"
+                     placeholder="Optional filename(s), e.g. quote_supplierA.pdf">
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-4" style="border-color: var(--pf-border);">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <a href="{% url 'my_requests' %}" class="text-decoration-none text-muted fw-medium">Cancel</a>
+          <div class="d-flex gap-2">
+            <button type="submit" name="action" value="draft" class="btn btn-pf-secondary">Save draft</button>
+            <button type="submit" name="action" value="submit" class="btn btn-pf-primary px-4">Submit</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right 4 cols: Live Approval Path Stepper + Tip Card (Figma Screen 3) -->
+  <div class="col-lg-4">
+    <div class="pf-card p-4 mb-3">
+      <h2 class="pf-h2 mb-1">Approval path</h2>
+      <p class="small text-muted mb-3">Based on department and amount</p>
+
+      <div class="d-flex flex-column gap-3">
+        <div class="d-flex gap-3">
+          <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
+                style="width:24px;height:24px;background:var(--pf-primary);font-size:12px;">1</span>
+          <div>
+            <div class="fw-semibold">You submit</div>
+            <div class="small text-muted">Request is checked for missing fields</div>
+          </div>
+        </div>
+
+        <div class="d-flex gap-3">
+          <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                style="width:24px;height:24px;background:#EEF2F6;color:var(--pf-muted);font-size:12px;">2</span>
+          <div>
+            <div class="fw-semibold">Line manager approves</div>
+            <div class="small text-muted">Department manager review</div>
+          </div>
+        </div>
+
+        <div class="d-flex gap-3" id="financeStep">
+          <span id="financeBadge" class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                style="width:24px;height:24px;background:#EEF2F6;color:var(--pf-muted);font-size:12px;">3</span>
+          <div>
+            <div class="fw-semibold">Finance approves <span id="financeTag" class="badge bg-warning-subtle text-warning-emphasis d-none">Required (&gt;$5,000)</span></div>
+            <div class="small text-muted">Only for requests above $5,000</div>
+          </div>
+        </div>
+
+        <div class="d-flex gap-3">
+          <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                style="width:24px;height:24px;background:#EEF2F6;color:var(--pf-muted);font-size:12px;">4</span>
+          <div>
+            <div class="fw-semibold">Procurement orders</div>
+            <div class="small text-muted">Quotes compared, supplier selected</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-3 rounded-3" style="background: #FFFBEB; border: 1px solid #FDE68A;">
+      <div class="fw-semibold mb-1" style="color: #92400E; font-size: 13px;">
+        <i class="bi bi-exclamation-circle-fill me-1" style="color: var(--pf-warning);"></i>Tip: attach at least one quote
+      </div>
+      <div class="small" style="color: #78350F;">
+        A supplier quote gives your manager the information they need to approve sooner.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const costInput = document.getElementById('{{ form.estimated_cost.id_for_label }}');
+const financeTag = document.getElementById('financeTag');
+const financeBadge = document.getElementById('financeBadge');
+function updateThreshold() {
+  const val = parseFloat(costInput.value || '0');
+  if (val > 5000) {
+    financeTag.classList.remove('d-none');
+    financeBadge.style.background = '#FEF3C7';
+    financeBadge.style.color = '#9A5B0B';
+  } else {
+    financeTag.classList.add('d-none');
+    financeBadge.style.background = '#EEF2F6';
+    financeBadge.style.color = '#6B7688';
+  }
+}
+if (costInput) {
+  costInput.addEventListener('input', updateThreshold);
+  updateThreshold();
+}
+</script>
+{% endblock %}

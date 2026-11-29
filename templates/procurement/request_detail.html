@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}{{ pr.code }} - {{ pr.title }} | ProcureFlow{% endblock %}
+
+{% block content %}
+<nav aria-label="Breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'approval_queue' %}" class="text-decoration-none">Approval Queue</a></li>
+    <li class="breadcrumb-item active">{{ pr.code }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+  <h1 class="pf-h1 mb-0">{{ pr.title }}</h1>
+  <span class="pf-chip chip-{{ pr.status|lower }}">{{ pr.get_status_display }}</span>
+</div>
+<p class="small text-muted mb-4">{{ pr.code }} &middot; Raised by {{ pr.requester_name }} ({{ pr.department }}) on {{ pr.created_at|date:"d M Y" }}</p>
+
+<div class="row g-4 mb-4">
+  <!-- Left 8 cols: Request Details Card -->
+  <div class="col-lg-8">
+    <div class="pf-card p-4 h-100">
+      <h2 class="pf-h2 mb-3">Request details</h2>
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+          <div class="small text-muted">Category</div>
+          <div class="fw-semibold">{{ pr.category }}</div>
+        </div>
+        <div class="col-sm-6">
+          <div class="small text-muted">Quantity</div>
+          <div class="fw-semibold">{{ pr.quantity }}</div>
+        </div>
+        <div class="col-sm-6">
+          <div class="small text-muted">Estimated cost</div>
+          <div class="fw-bold fs-6">
+            ${{ pr.estimated_cost|floatformat:2 }}
+            {% if pr.requires_finance_approval %}
+              <span class="badge ms-1" style="background:#FEF3C7;color:#9A5B0B;font-size:11px;">Above $5,000</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="small text-muted">Required by</div>
+          <div class="fw-semibold">{{ pr.required_by|date:"d M Y"|default:"Flexible" }}</div>
+        </div>
+        <div class="col-sm-6">
+          <div class="small text-muted">Department</div>
+          <div class="fw-semibold">{{ pr.department }}</div>
+        </div>
+        <div class="col-sm-6">
+          <div class="small text-muted">Requester</div>
+          <div class="fw-semibold">{{ pr.requester_name }}</div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <div class="small text-muted mb-1">Justification</div>
+        <div>{{ pr.justification }}</div>
+      </div>
+
+      {% if attachments %}
+        <div class="d-flex flex-wrap gap-2 pt-2">
+          {% for file in attachments %}
+            <span class="px-3 py-2 rounded-2 border bg-light small fw-medium">
+              <span class="badge bg-danger me-1">PDF</span> {{ file }}
+            </span>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right 4 cols: Approval History Timeline (Figma Screen 5) -->
+  <div class="col-lg-4">
+    <div class="pf-card p-4 h-100">
+      <h2 class="pf-h2 mb-3">Approval history</h2>
+
+      <div class="d-flex flex-column gap-3">
+        <div class="d-flex gap-3">
+          <span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white flex-shrink-0"
+                style="width:24px;height:24px;background:var(--pf-success);font-size:12px;"><i class="bi bi-check"></i></span>
+          <div>
+            <div class="fw-semibold">Submitted</div>
+            <div class="small text-muted">{{ pr.requester_name }} &middot; {{ pr.department }}</div>
+            <div class="small text-muted">Request created with attachments</div>
+          </div>
+        </div>
+
+        <div class="d-flex gap-3">
+          <span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
+                style="width:24px;height:24px;background:{% if pr.status == 'APPROVED' or pr.status == 'ORDERED' %}var(--pf-success){% elif pr.status == 'REJECTED' %}var(--pf-danger){% else %}var(--pf-primary){% endif %};font-size:12px;">2</span>
+          <div>
+            <div class="fw-semibold">
+              {% if pr.status == 'SUBMITTED' %}Awaiting manager decision{% else %}Manager decision: {{ pr.get_status_display }}{% endif %}
+            </div>
+            <div class="small text-muted">Line manager review</div>
+            {% if pr.manager_comment %}
+              <div class="small fst-italic mt-1">"{{ pr.manager_comment }}"</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="d-flex gap-3">
+          <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                style="width:24px;height:24px;background:#EEF2F6;color:var(--pf-muted);font-size:12px;">3</span>
+          <div>
+            <div class="fw-semibold">Finance approval</div>
+            <div class="small text-muted">
+              {% if pr.requires_finance_approval %}Required because amount &gt; $5,000{% else %}Not required (&le; $5,000){% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Card: Your Decision (Figma Screen 5) -->
+{% if "Line Manager" in user_groups or "Finance / Exec" in user_groups or "Admin" in user_groups %}
+<div class="pf-card p-4">
+  <h2 class="pf-h2 mb-1">Your decision</h2>
+  <p class="small text-muted mb-3">Add a comment. A comment is required to reject or return a request.</p>
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="mb-3">
+      <textarea name="comment" rows="3" class="form-control pf-input"
+                placeholder="Approved budget confirmed for new starters...">{{ pr.manager_comment }}</textarea>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <button type="submit" name="decision" value="APPROVED" class="btn btn-pf-approve">
+        <i class="bi bi-check-lg me-1"></i>Approve
+      </button>
+      <button type="submit" name="decision" value="RETURNED" class="btn btn-pf-secondary">
+        Return for changes
+      </button>
+      <button type="submit" name="decision" value="REJECTED" class="btn btn-pf-reject">
+        Reject
+      </button>
+      <span class="small text-muted ms-md-2">
+        <i class="bi bi-clock-history me-1"></i>Every decision is saved with your name, date and time.
+      </span>
+    </div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
