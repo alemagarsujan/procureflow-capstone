@@ -1,6 +1,22 @@
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _load_env_file():
+    """Read simple KEY=VALUE lines from .env (kept out of Git) into os.environ."""
+    env_path = BASE_DIR / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env_file()
 
 SECRET_KEY = "django-insecure-procureflow-figma-uikit-dev-key"
 DEBUG = True
@@ -46,12 +62,27 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "procureflow_site.wsgi.application"
 
+# MySQL / MariaDB (XAMPP). Credentials come from the .env file, not from Git.
+# Set DB_ENGINE=sqlite in the terminal to temporarily use the old db.sqlite3.
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": os.environ.get("DB_NAME", "procureflow"),
+        "USER": os.environ.get("DB_USER", "procureflow"),
+        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+        "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+        "PORT": os.environ.get("DB_PORT", "3306"),
+        "OPTIONS": {"charset": "utf8mb4"},
     }
 }
+
+if os.environ.get("DB_ENGINE") == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 
 LANGUAGE_CODE = "en-au"
 TIME_ZONE = "Australia/Sydney"

@@ -58,3 +58,28 @@ class SupplierForm(forms.ModelForm):
             "default_lead_time_days": forms.NumberInput(attrs={"class": "form-control pf-input", "min": 1}),
             "status": forms.Select(attrs={"class": "form-select pf-input"}),
         }
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data.get("name", "").split())
+        if not name:
+            raise forms.ValidationError("Supplier name is required.")
+        duplicates = Supplier.objects.filter(name__iexact=name)
+        if self.instance.pk:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise forms.ValidationError("A supplier with this name already exists.")
+        return name
+
+    def clean_abn(self):
+        abn = self.cleaned_data.get("abn", "").strip()
+        if abn:
+            digits = abn.replace(" ", "")
+            if not (digits.isdigit() and len(digits) == 11):
+                raise forms.ValidationError("ABN must be 11 digits (spaces allowed).")
+        return abn
+
+    def clean_default_lead_time_days(self):
+        days = self.cleaned_data.get("default_lead_time_days")
+        if days is None or days < 1:
+            raise forms.ValidationError("Lead time must be at least 1 day.")
+        return days

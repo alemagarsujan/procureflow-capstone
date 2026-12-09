@@ -14,25 +14,32 @@
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-6 col-md-4">
+  <div class="col-6 col-md-3">
     <div class="pf-card p-3">
       <div class="small text-muted fw-medium mb-1">Total suppliers</div>
       <div class="fw-bold fs-4">{{ total_suppliers }}</div>
       <div class="small" style="color: var(--pf-primary);">Registered vendors</div>
     </div>
   </div>
-  <div class="col-6 col-md-4">
+  <div class="col-6 col-md-3">
     <div class="pf-card p-3">
       <div class="small text-muted fw-medium mb-1">Active vendors</div>
       <div class="fw-bold fs-4" style="color: var(--pf-success);">{{ active_count }}</div>
       <div class="small" style="color: var(--pf-success);">Cleared for new orders</div>
     </div>
   </div>
-  <div class="col-12 col-md-4">
+  <div class="col-6 col-md-3">
     <div class="pf-card p-3">
       <div class="small text-muted fw-medium mb-1">On probation</div>
       <div class="fw-bold fs-4" style="color: var(--pf-warning);">{{ probation_count }}</div>
       <div class="small" style="color: var(--pf-warning);">Monitored delivery SLA</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="pf-card p-3">
+      <div class="small text-muted fw-medium mb-1">Inactive</div>
+      <div class="fw-bold fs-4 text-muted">{{ inactive_count }}</div>
+      <div class="small text-muted">Not available for orders</div>
     </div>
   </div>
 </div>
@@ -75,6 +82,7 @@
           <th>Default Lead Time</th>
           <th>Avg Scorecard</th>
           <th>Status</th>
+          <th class="text-end">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -96,9 +104,24 @@
                 <span class="pf-chip chip-draft">Inactive</span>
               {% endif %}
             </td>
+            <td class="text-end">
+              <div class="d-flex justify-content-end gap-2 align-items-center">
+                <a href="{% url 'supplier_edit' sup.pk %}" class="btn btn-pf-secondary btn-sm">Edit</a>
+                <form method="post" action="{% url 'supplier_status' sup.pk %}" class="d-flex gap-1 m-0"
+                      onsubmit="return confirm('Change status of {{ sup.name|escapejs }}?');">
+                  {% csrf_token %}
+                  <select name="status" class="form-select form-select-sm" aria-label="New status for {{ sup.name }}">
+                    {% for value, label in status_choices %}
+                      <option value="{{ value }}" {% if sup.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-pf-primary btn-sm">Set</button>
+                </form>
+              </div>
+            </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="text-center py-4 text-muted">No suppliers match the current filters.</td></tr>
+          <tr><td colspan="6" class="text-center py-4 text-muted">No suppliers match the current filters.</td></tr>
         {% endfor %}
       </tbody>
     </table>

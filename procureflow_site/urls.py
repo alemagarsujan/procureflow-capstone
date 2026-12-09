@@ -22,6 +22,8 @@ urlpatterns = [
     # Procurement Supplier & Weighted Scorecard Modules (Sujan's Modules in UI Kit)
     path("suppliers/", views.supplier_list, name="supplier_list"),
     path("suppliers/new/", views.supplier_create, name="supplier_create"),
+    path("suppliers/<int:pk>/edit/", views.supplier_edit, name="supplier_edit"),
+    path("suppliers/<int:pk>/status/", views.supplier_status, name="supplier_status"),
     path("quotations/", views.quotation_scorecard, name="quotation_list"),
 
     # Governance & Audit Log

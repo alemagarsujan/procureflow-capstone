@@ -179,7 +179,9 @@ def supplier_list(request):
             "total_suppliers": all_sup.count(),
             "active_count": all_sup.filter(status="ACTIVE").count(),
             "probation_count": all_sup.filter(status="PROBATION").count(),
+            "inactive_count": all_sup.filter(status="INACTIVE").count(),
             "categories": categories,
+            "status_choices": Supplier.STATUS_CHOICES,
         },
     )
 
@@ -195,7 +197,46 @@ def supplier_create(request):
             return redirect("supplier_list")
     else:
         form = SupplierForm()
-    return render(request, "suppliers/supplier_form.html", {"form": form})
+    return render(request, "suppliers/supplier_form.html", {"form": form, "is_edit": False})
+
+
+@role_required("Procurement", "Admin")
+def supplier_edit(request, pk):
+    sup = get_object_or_404(Supplier, pk=pk)
+    if request.method == "POST":
+        form = SupplierForm(request.POST, instance=sup)
+        if form.is_valid():
+            changed = list(form.changed_data)
+            sup = form.save()
+            if changed:
+                _log(request, "Edited supplier", sup.name, "Changed fields: " + ", ".join(changed))
+                messages.success(request, f"Supplier '{sup.name}' updated.")
+            else:
+                messages.info(request, "No changes were made.")
+            return redirect("supplier_list")
+    else:
+        form = SupplierForm(instance=sup)
+    return render(request, "suppliers/supplier_form.html", {"form": form, "is_edit": True, "supplier": sup})
+
+
+@role_required("Procurement", "Admin")
+def supplier_status(request, pk):
+    sup = get_object_or_404(Supplier, pk=pk)
+    if request.method != "POST":
+        return redirect("supplier_list")
+    new_status = request.POST.get("status", "")
+    valid = {value for value, _ in Supplier.STATUS_CHOICES}
+    if new_status not in valid:
+        messages.error(request, "Invalid supplier status.")
+    elif new_status == sup.status:
+        messages.info(request, f"{sup.name} is already {sup.get_status_display()}.")
+    else:
+        old_label = sup.get_status_display()
+        sup.status = new_status
+        sup.save(update_fields=["status"])
+        _log(request, "Changed supplier status", sup.name, f"{old_label} -> {sup.get_status_display()}")
+        messages.success(request, f"{sup.name} is now {sup.get_status_display()}.")
+    return redirect("supplier_list")
 
 
 @role_required("Procurement", "Admin")

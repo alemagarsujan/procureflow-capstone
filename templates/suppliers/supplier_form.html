@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}Add Supplier | ProcureFlow{% endblock %}
+{% block title %}{% if is_edit %}Edit Supplier{% else %}Add Supplier{% endif %} | ProcureFlow{% endblock %}
 
 {% block content %}
 <nav aria-label="Breadcrumb" class="mb-2">
   <ol class="breadcrumb small mb-0">
     <li class="breadcrumb-item"><a href="{% url 'supplier_list' %}" class="text-decoration-none">Suppliers</a></li>
-    <li class="breadcrumb-item active">Add supplier</li>
+    <li class="breadcrumb-item active">{% if is_edit %}Edit supplier{% else %}Add supplier{% endif %}</li>
   </ol>
 </nav>
-<h1 class="pf-h1 mb-4">Add new supplier</h1>
+<h1 class="pf-h1 mb-4">{% if is_edit %}Edit supplier: {{ supplier.name }}{% else %}Add new supplier{% endif %}</h1>
 
 <div class="pf-card p-4" style="max-width: 760px;">
   <form method="post">
@@ -18,32 +18,38 @@
       <div class="col-md-7">
         <label class="pf-label mb-1">Supplier legal name <span class="text-danger">*</span></label>
         {{ form.name }}
+        {% for e in form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
       </div>
       <div class="col-md-5">
         <label class="pf-label mb-1">Australian Business Number (ABN)</label>
         {{ form.abn }}
+        {% for e in form.abn.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
       </div>
       <div class="col-md-4">
         <label class="pf-label mb-1">Category</label>
         {{ form.category }}
+        {% for e in form.category.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
       </div>
       <div class="col-md-4">
         <label class="pf-label mb-1">Default lead time (days)</label>
         {{ form.default_lead_time_days }}
+        {% for e in form.default_lead_time_days.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
       </div>
       <div class="col-md-4">
         <label class="pf-label mb-1">Status</label>
         {{ form.status }}
+        {% for e in form.status.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
       </div>
       <div class="col-12">
         <label class="pf-label mb-1">Quotation contact email</label>
         {{ form.contact_email }}
+        {% for e in form.contact_email.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
       </div>
     </div>
     <hr class="my-4">
     <div class="d-flex justify-content-end gap-2">
       <a href="{% url 'supplier_list' %}" class="btn btn-pf-secondary">Cancel</a>
-      <button type="submit" class="btn btn-pf-primary px-4">Save supplier</button>
+      <button type="submit" class="btn btn-pf-primary px-4">{% if is_edit %}Save changes{% else %}Save supplier{% endif %}</button>
     </div>
   </form>
 </div>
