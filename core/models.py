@@ -24,6 +24,12 @@ class Supplier(models.Model):
         return self.name
 
     @property
+    def evaluation_average(self):
+        """Average post-delivery score out of 100 (None until a delivery has been rated)."""
+        scores = [e.score_out_of_100 for e in self.evaluations.all()]
+        return round(sum(scores) / len(scores), 1) if scores else None
+
+    @property
     def average_score(self):
         quotes = list(self.quotations.all())
         if not quotes:
@@ -66,9 +72,22 @@ class PurchaseRequest(models.Model):
     deviation_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    submission_round = models.PositiveSmallIntegerField(default=1)  # +1 each time a returned request is resubmitted
+    delivered_at = models.DateTimeField(null=True, blank=True)       # set when Procurement confirms delivery
+    submitted_at = models.DateTimeField(null=True, blank=True)  # set when the request is submitted
+    decided_at = models.DateTimeField(null=True, blank=True)    # set when approved / returned / rejected
 
     class Meta:
         ordering = ["-id"]
+        indexes = [
+            models.Index(fields=["status"], name="pr_status_idx"),
+            models.Index(fields=["department", "status"], name="pr_dept_status_idx"),
+            models.Index(fields=["category"], name="pr_category_idx"),
+            models.Index(fields=["created_at"], name="pr_created_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(estimated_cost__gt=0), name="pr_cost_positive"),
+        ]
 
     def __str__(self):
         return f"{self.code} - {self.title}"
@@ -91,6 +110,15 @@ class Quotation(models.Model):
 
     class Meta:
         ordering = ["quoted_price"]
+        constraints = [
+            models.UniqueConstraint(fields=["purchase_request", "supplier"], name="uniq_quote_per_supplier"),
+            models.CheckConstraint(
+                condition=models.Q(delivery_score__gte=1, delivery_score__lte=5,
+                                   quality_score__gte=1, quality_score__lte=5,
+                                   service_score__gte=1, service_score__lte=5),
+                name="quote_scores_1_to_5",
+            ),
+        ]
 
     @property
     def cost_score(self):
@@ -122,3 +150,58 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [models.Index(fields=["created_at"], name="audit_created_idx")]
+
+
+class Approval(models.Model):
+    """One approval decision at one stage (Line Manager, then Finance above $5,000)."""
+    STAGE_CHOICES = [("MANAGER", "Line Manager"), ("FINANCE", "Finance")]
+    DECISION_CHOICES = [("APPROVED", "Approved"), ("RETURNED", "Returned"), ("REJECTED", "Rejected")]
+
+    purchase_request = models.ForeignKey(PurchaseRequest, related_name="approvals", on_delete=models.CASCADE)
+    stage = models.CharField(max_length=10, choices=STAGE_CHOICES)
+    decision = models.CharField(max_length=10, choices=DECISION_CHOICES)
+    approver = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    approver_name = models.CharField(max_length=100)  # kept as text so history survives user deletion
+    comment = models.TextField(blank=True)
+    submission_round = models.PositiveSmallIntegerField(default=1)
+    decided_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["decided_at", "id"]
+        constraints = [
+            # one decision per stage per submission round: stops duplicate approvals
+            models.UniqueConstraint(fields=["purchase_request", "stage", "submission_round"], name="uniq_decision_per_stage_round"),
+        ]
+
+    def __str__(self):
+        return f"{self.purchase_request.code} {self.stage}: {self.decision}"
+
+
+class SupplierEvaluation(models.Model):
+    """Post-delivery rating (1-5 each). Score out of 100 = delivery 30%, quality 30%, price 20%, responsiveness 20%."""
+    purchase_request = models.OneToOneField(PurchaseRequest, related_name="evaluation", on_delete=models.CASCADE)
+    supplier = models.ForeignKey(Supplier, related_name="evaluations", on_delete=models.CASCADE)
+    delivery_rating = models.PositiveSmallIntegerField()
+    quality_rating = models.PositiveSmallIntegerField()
+    price_rating = models.PositiveSmallIntegerField()
+    responsiveness_rating = models.PositiveSmallIntegerField()
+    comment = models.TextField(blank=True)
+    rated_by = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(delivery_rating__gte=1, delivery_rating__lte=5,
+                                   quality_rating__gte=1, quality_rating__lte=5,
+                                   price_rating__gte=1, price_rating__lte=5,
+                                   responsiveness_rating__gte=1, responsiveness_rating__lte=5),
+                name="evaluation_ratings_1_to_5",
+            ),
+        ]
+
+    @property
+    def score_out_of_100(self):
+        total = (self.delivery_rating * 30 + self.quality_rating * 30 + self.price_rating * 20 + self.responsiveness_rating * 20)
+        return round(total / 5, 1)

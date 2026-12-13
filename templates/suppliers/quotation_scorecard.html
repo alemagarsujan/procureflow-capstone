@@ -14,9 +14,36 @@
   <span class="pf-chip chip-{{ pr.status|lower }}">{{ pr.get_status_display }}</span>
 </div>
 
+{% if not pr %}
+<div class="pf-card p-4 text-muted">No request is waiting for quotations yet. Requests appear here once they are approved.</div>
+{% else %}
+<form method="get" class="pf-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-8">
+      <label for="prPicker" class="pf-label mb-1">Request</label>
+      <select id="prPicker" name="pr" class="form-select pf-input" onchange="this.form.submit()">
+        {% for r in requests_with_quotes %}
+          <option value="{{ r.code }}" {% if r.code == pr.code %}selected{% endif %}>{{ r.code }} - {{ r.title }} ({{ r.get_status_display }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4"><noscript><button class="btn btn-pf-primary w-100">Show</button></noscript></div>
+  </div>
+</form>
+
+{% if pr.status == "SUBMITTED" %}
+<div class="pf-info-banner mb-3"><i class="bi bi-info-circle-fill me-2"></i>This request is still waiting for approval. You can add quotations now, but it can only be ordered once approved.</div>
+{% elif pr.status == "ORDERED" or pr.status == "COMPLETED" %}
+<div class="pf-info-banner mb-3"><i class="bi bi-check-circle-fill me-2"></i>Already ordered from {{ pr.selected_supplier.name }}. The selection below is read-only.
+  <a href="{% url 'request_detail' pr.code %}" class="btn btn-pf-primary btn-sm ms-2">{% if pr.status == "ORDERED" %}Go to delivery and rating{% else %}View request{% endif %}</a></div>
+{% elif quotations|length < min_quotes %}
+<div class="pf-info-banner mb-3"><i class="bi bi-exclamation-circle-fill me-2"></i>At least {{ min_quotes }} quotations are required before ordering. This request has {{ quotations|length }}.</div>
+{% endif %}
+
 <div class="pf-card overflow-hidden mb-4">
   <form method="post" id="scorecardForm">
     {% csrf_token %}
+    <input type="hidden" name="action" value="award">
     <div class="table-responsive">
       <table class="table pf-table mb-0">
         <thead>
@@ -61,6 +88,8 @@
                 </span>
               </td>
             </tr>
+          {% empty %}
+            <tr><td colspan="9" class="text-center py-4 text-muted">No quotations recorded yet. Add the first one below.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -77,11 +106,33 @@
         <span class="small text-muted">
           <i class="bi bi-calculator me-1"></i>Formula: Cost score = (lowest price &divide; supplier price) &times; 5
         </span>
-        <button type="submit" class="btn btn-pf-primary px-4">Confirm supplier selection</button>
+        <button type="submit" class="btn btn-pf-primary px-4" {% if not can_order %}disabled{% endif %}>Confirm supplier selection</button>
       </div>
     </div>
   </form>
 </div>
+
+{% if pr.status == "APPROVED" or pr.status == "SUBMITTED" %}
+<div class="pf-card p-4 mb-4">
+  <h2 class="pf-h2 mb-1">Add a quotation</h2>
+  <p class="small text-muted mb-3">Record each supplier's price and lead time, and score delivery, quality and service from 1 to 5.</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_quote">
+    {{ quotation_form.non_field_errors }}
+    <div class="row g-3 mb-3">
+      <div class="col-md-4"><label for="{{ quotation_form.supplier.id_for_label }}" class="pf-label mb-1">Supplier</label>{{ quotation_form.supplier }}{{ quotation_form.supplier.errors }}</div>
+      <div class="col-6 col-md-2"><label for="{{ quotation_form.quoted_price.id_for_label }}" class="pf-label mb-1">Quoted price ($)</label>{{ quotation_form.quoted_price }}{{ quotation_form.quoted_price.errors }}</div>
+      <div class="col-6 col-md-2"><label for="{{ quotation_form.lead_time_days.id_for_label }}" class="pf-label mb-1">Lead time (days)</label>{{ quotation_form.lead_time_days }}{{ quotation_form.lead_time_days.errors }}</div>
+      <div class="col-4 col-md-1"><label for="{{ quotation_form.delivery_score.id_for_label }}" class="pf-label mb-1">Delivery</label>{{ quotation_form.delivery_score }}</div>
+      <div class="col-4 col-md-1"><label for="{{ quotation_form.quality_score.id_for_label }}" class="pf-label mb-1">Quality</label>{{ quotation_form.quality_score }}</div>
+      <div class="col-4 col-md-2"><label for="{{ quotation_form.service_score.id_for_label }}" class="pf-label mb-1">Service</label>{{ quotation_form.service_score }}</div>
+    </div>
+    <button type="submit" class="btn btn-pf-primary"><i class="bi bi-plus-lg me-1"></i>Add quotation</button>
+  </form>
+</div>
+{% endif %}
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

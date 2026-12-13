@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load pf_extras %}
+
+{% block title %}Spend &amp; Approval Dashboard | ProcureFlow{% endblock %}
+
+{% block content %}
+<style>
+  .pf-bar-track { background: #EEF1F6; border-radius: 6px; height: 14px; }
+  .pf-bar { background: var(--pf-primary); border-radius: 6px; height: 14px; min-width: 4px; }
+  .pf-bar.alt { background: var(--pf-accent); }
+  .pf-kpi-value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .pf-row-link { color: inherit; text-decoration: none; }
+  .pf-row-link:hover .pf-row-name { color: var(--pf-primary); text-decoration: underline; }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="pf-h1 mb-1">Spend &amp; Approval Dashboard</h1>
+    <p class="text-muted mb-0">Every figure is calculated from the request records; click a row to see the requests behind it.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'export_requests' %}{% if qs %}?{{ qs }}{% endif %}" class="btn btn-pf-secondary"><i class="bi bi-download me-1"></i>Request register (CSV)</a>
+    <a href="{% url 'export_suppliers' %}" class="btn btn-pf-secondary"><i class="bi bi-download me-1"></i>Supplier evaluations (CSV)</a>
+  </div>
+</div>
+
+<form method="get" class="pf-card p-3 mb-4" aria-label="Dashboard filters">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">
+      <label for="f-from" class="pf-label mb-1">From</label>
+      <input id="f-from" type="date" name="date_from" value="{{ filters.date_from|date:'Y-m-d' }}" class="form-control pf-input">
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="f-to" class="pf-label mb-1">To</label>
+      <input id="f-to" type="date" name="date_to" value="{{ filters.date_to|date:'Y-m-d' }}" class="form-control pf-input">
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="f-dept" class="pf-label mb-1">Department</label>
+      <select id="f-dept" name="department" class="form-select pf-input">
+        <option value="">All</option>
+        {% for dep in departments %}<option value="{{ dep }}" {% if filters.department == dep %}selected{% endif %}>{{ dep }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="f-cat" class="pf-label mb-1">Category</label>
+      <select id="f-cat" name="category" class="form-select pf-input">
+        <option value="">All</option>
+        {% for cat in categories %}<option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="f-sup" class="pf-label mb-1">Selected supplier</label>
+      <select id="f-sup" name="supplier" class="form-select pf-input">
+        <option value="">All</option>
+        {% for sup in suppliers %}<option value="{{ sup.id }}" {% if filters.supplier == sup.id|stringformat:"d" %}selected{% endif %}>{{ sup.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-pf-primary w-100">Apply</button>
+      <a href="{% url 'analytics_dashboard' %}" class="btn btn-pf-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="pf-card p-3 h-100">
+    <div class="pf-caption mb-1">Requested spend</div>
+    <div class="pf-kpi-value">${{ d.requested_spend|money }}</div>
+    <div class="small text-muted">{{ d.total_requests }} submitted requests</div>
+  </div></div>
+  <div class="col-6 col-lg-3"><div class="pf-card p-3 h-100">
+    <div class="pf-caption mb-1">Approved spend</div>
+    <div class="pf-kpi-value" style="color: var(--pf-success);">${{ d.approved_spend|money }}</div>
+    <div class="small text-muted"><a class="text-muted" href="{% url 'my_requests' %}?status=APPROVED,ORDERED,COMPLETED{% if filters.department %}&amp;department={{ filters.department|urlencode }}{% endif %}">{{ d.approved_requests }} approved, ordered or completed</a></div>
+  </div></div>
+  <div class="col-6 col-lg-3"><div class="pf-card p-3 h-100">
+    <div class="pf-caption mb-1">Pending workload</div>
+    <div class="pf-kpi-value" style="color: var(--pf-warning);">{{ d.pending_count }}</div>
+    <div class="small text-muted">${{ d.pending_value|money }} awaiting a decision</div>
+  </div></div>
+  <div class="col-6 col-lg-3"><div class="pf-card p-3 h-100">
+    <div class="pf-caption mb-1">Avg approval turnaround</div>
+    <div class="pf-kpi-value">{% if d.avg_turnaround_days != None %}{{ d.avg_turnaround_days }} days{% else %}&mdash;{% endif %}</div>
+    <div class="small text-muted">submission to decision</div>
+  </div></div>
+</div>
+
+{% if d.avg_turnaround_under_days != None and d.avg_turnaround_over_days != None %}
+<div class="pf-info-banner mb-4">
+  Requests up to $5,000 are decided in {{ d.avg_turnaround_under_days }} days on average; larger requests that also need Finance take {{ d.avg_turnaround_over_days }} days.
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6"><div class="pf-card p-3 h-100">
+    <h2 class="pf-h2 mb-3">Approved spend by department</h2>
+    {% for r in d.spend_by_department %}
+      <a class="pf-row-link d-block mb-3" href="{% url 'my_requests' %}?department={{ r.name|urlencode }}&amp;status=APPROVED,ORDERED,COMPLETED">
+        <div class="d-flex justify-content-between small mb-1"><span class="pf-row-name fw-semibold">{{ r.name }}</span><span>${{ r.total|money }} &middot; {{ r.pct }}% &middot; {{ r.n }} req.</span></div>
+        <div class="pf-bar-track"><div class="pf-bar" style="width: {{ r.bar }}%"></div></div>
+      </a>
+    {% empty %}<p class="text-muted mb-0">No approved requests match these filters.</p>{% endfor %}
+  </div></div>
+  <div class="col-lg-6"><div class="pf-card p-3 h-100">
+    <h2 class="pf-h2 mb-3">Approved spend by category</h2>
+    {% for r in d.spend_by_category %}
+      <a class="pf-row-link d-block mb-3" href="{% url 'my_requests' %}?category={{ r.name|urlencode }}&amp;status=APPROVED,ORDERED,COMPLETED">
+        <div class="d-flex justify-content-between small mb-1"><span class="pf-row-name fw-semibold">{{ r.name }}</span><span>${{ r.total|money }} &middot; {{ r.pct }}% &middot; {{ r.n }} req.</span></div>
+        <div class="pf-bar-track"><div class="pf-bar alt" style="width: {{ r.bar }}%"></div></div>
+      </a>
+    {% empty %}<p class="text-muted mb-0">No approved requests match these filters.</p>{% endfor %}
+  </div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4"><div class="pf-card p-3 h-100">
+    <h2 class="pf-h2 mb-3">Requests by status</h2>
+    {% for r in d.by_status %}
+      <a class="pf-row-link d-flex justify-content-between align-items-center py-2 border-bottom" href="{% url 'my_requests' %}?status={{ r.status }}">
+        <span class="pf-chip chip-{{ r.status|lower }}">{{ r.label }}</span><span class="fw-bold">{{ r.n }}</span>
+      </a>
+    {% empty %}<p class="text-muted mb-0">No requests.</p>{% endfor %}
+  </div></div>
+  <div class="col-lg-4"><div class="pf-card p-3 h-100">
+    <h2 class="pf-h2 mb-3">Pending workload by department</h2>
+    <table class="table pf-table mb-0"><thead><tr><th>Department</th><th class="text-end">Requests</th><th class="text-end">Value</th></tr></thead><tbody>
+      {% for r in d.pending_by_department %}<tr><td>{{ r.department }}</td><td class="text-end">{{ r.n }}</td><td class="text-end">${{ r.value|money }}</td></tr>
+      {% empty %}<tr><td colspan="3" class="text-muted">Nothing is waiting for approval.</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div>
+  <div class="col-lg-4"><div class="pf-card p-3 h-100">
+    <h2 class="pf-h2 mb-1">Supplier scorecard (top 5)</h2>
+    <p class="small text-muted">Average weighted score out of 5.00 across {{ d.supplier_count_scored }} scored suppliers.</p>
+    <table class="table pf-table mb-0"><tbody>
+      {% for s in d.top_suppliers %}<tr><td><span class="fw-semibold">{{ s.name }}</span><div class="small text-muted">{{ s.category }} &middot; {{ s.quotes }} quote{{ s.quotes|pluralize }}</div></td><td class="text-end fw-bold">{{ s.score }}</td></tr>
+      {% empty %}<tr><td class="text-muted">No quotations recorded yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div>
+</div>
+
+<div class="pf-card overflow-hidden mb-4">
+  <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+    <h2 class="pf-h2 mb-0">Latest matching requests</h2>
+    <a href="{% url 'my_requests' %}" class="small">Open the full register</a>
+  </div>
+  <div class="table-responsive"><table class="table pf-table mb-0">
+    <thead><tr><th>Code</th><th>Title</th><th>Department</th><th class="text-end">Cost</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for pr in d.recent %}<tr>
+        <td><a href="{% url 'request_detail' pr.code %}">{{ pr.code }}</a></td><td>{{ pr.title }}</td><td>{{ pr.department }}</td>
+        <td class="text-end">${{ pr.estimated_cost|money:2 }}</td><td><span class="pf-chip chip-{{ pr.status|lower }}">{{ pr.get_status_display }}</span></td>
+      </tr>{% empty %}<tr><td colspan="5" class="text-center py-4 text-muted">No requests match the current filters.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+{% endblock %}

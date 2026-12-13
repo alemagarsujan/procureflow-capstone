@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
-from core import views
+from core import views, reports
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -25,6 +25,11 @@ urlpatterns = [
     path("suppliers/<int:pk>/edit/", views.supplier_edit, name="supplier_edit"),
     path("suppliers/<int:pk>/status/", views.supplier_status, name="supplier_status"),
     path("quotations/", views.quotation_scorecard, name="quotation_list"),
+
+    # Analytics dashboard and CSV exports (Sujan - Database & Analytics)
+    path("dashboard/", reports.analytics_dashboard, name="analytics_dashboard"),
+    path("dashboard/export/requests.csv", reports.export_requests_csv, name="export_requests"),
+    path("dashboard/export/suppliers.csv", reports.export_supplier_summary_csv, name="export_suppliers"),
 
     # Governance & Audit Log
     path("audit-log/", views.audit_log, name="audit_log"),

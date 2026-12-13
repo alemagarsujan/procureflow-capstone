@@ -24,7 +24,7 @@ class ProcureFlowUIKitTests(TestCase):
         pr = PurchaseRequest.objects.get(code="PR-1042")
         lowest_score_quote = sorted(pr.quotations.all(), key=lambda q: q.weighted_total)[0]
         resp = self.client.post(
-            reverse("quotation_list"),
+            reverse("quotation_list") + "?pr=PR-1042",
             {"selected_quote_id": lowest_score_quote.id, "deviation_reason": ""},
             follow=True,
         )

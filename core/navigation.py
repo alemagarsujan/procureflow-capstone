@@ -40,11 +40,18 @@ MENU_CONFIG = [
         "groups": {"Procurement", "Admin"},
     },
     {
+        "key": "analytics_dashboard",
+        "label": "Dashboard",
+        "url_name": "analytics_dashboard",
+        "icon": "bi-graph-up",
+        "groups": {"Line Manager", "Procurement", "Finance / Exec", "Admin"},
+    },
+    {
         "key": "audit_log",
         "label": "Audit Log",
         "url_name": "audit_log",
         "icon": "bi-shield-check",
-        "groups": {"Line Manager", "Procurement", "Finance / Exec", "Admin"},
+        "groups": {"Finance / Exec", "Admin"},
     },
 ]
 

@@ -5,7 +5,7 @@
 {% block content %}
 <nav aria-label="Breadcrumb" class="mb-2">
   <ol class="breadcrumb small mb-0">
-    <li class="breadcrumb-item"><a href="{% url 'approval_queue' %}" class="text-decoration-none">Approval Queue</a></li>
+    {% if "Line Manager" in user_groups or "Finance / Exec" in user_groups or "Admin" in user_groups %}<li class="breadcrumb-item"><a href="{% url 'approval_queue' %}" class="text-decoration-none">Approval Queue</a></li>{% else %}<li class="breadcrumb-item"><a href="{% url 'my_requests' %}" class="text-decoration-none">My Requests</a></li>{% endif %}
     <li class="breadcrumb-item active">{{ pr.code }}</li>
   </ol>
 </nav>
@@ -70,7 +70,7 @@
     </div>
   </div>
 
-  <!-- Right 4 cols: Approval History Timeline (Figma Screen 5) -->
+  <!-- Right 4 cols: Approval History Timeline -->
   <div class="col-lg-4">
     <div class="pf-card p-4 h-100">
       <h2 class="pf-h2 mb-3">Approval history</h2>
@@ -81,66 +81,105 @@
                 style="width:24px;height:24px;background:var(--pf-success);font-size:12px;"><i class="bi bi-check"></i></span>
           <div>
             <div class="fw-semibold">Submitted</div>
-            <div class="small text-muted">{{ pr.requester_name }} &middot; {{ pr.department }}</div>
-            <div class="small text-muted">Request created with attachments</div>
+            <div class="small text-muted">{{ pr.requester_name }} &middot; {{ pr.department }}{% if pr.submission_round > 1 %} &middot; round {{ pr.submission_round }}{% endif %}</div>
           </div>
         </div>
 
+        {% for a in history %}
+        <div class="d-flex gap-3">
+          <span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white flex-shrink-0"
+                style="width:24px;height:24px;font-size:12px;background:{% if a.decision == 'APPROVED' %}var(--pf-success){% elif a.decision == 'REJECTED' %}var(--pf-danger){% else %}var(--pf-warning){% endif %};">
+            <i class="bi {% if a.decision == 'APPROVED' %}bi-check{% elif a.decision == 'REJECTED' %}bi-x{% else %}bi-arrow-return-left{% endif %}"></i>
+          </span>
+          <div>
+            <div class="fw-semibold">{{ a.get_stage_display }}: {{ a.get_decision_display }}</div>
+            <div class="small text-muted">{{ a.approver_name }} &middot; {{ a.decided_at|date:"d M Y, H:i" }}</div>
+            {% if a.comment %}<div class="small fst-italic mt-1">"{{ a.comment }}"</div>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+
+        {% if stage %}
         <div class="d-flex gap-3">
           <span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
-                style="width:24px;height:24px;background:{% if pr.status == 'APPROVED' or pr.status == 'ORDERED' %}var(--pf-success){% elif pr.status == 'REJECTED' %}var(--pf-danger){% else %}var(--pf-primary){% endif %};font-size:12px;">2</span>
+                style="width:24px;height:24px;background:var(--pf-primary);font-size:12px;"><i class="bi bi-hourglass-split"></i></span>
           <div>
-            <div class="fw-semibold">
-              {% if pr.status == 'SUBMITTED' %}Awaiting manager decision{% else %}Manager decision: {{ pr.get_status_display }}{% endif %}
-            </div>
-            <div class="small text-muted">Line manager review</div>
-            {% if pr.manager_comment %}
-              <div class="small fst-italic mt-1">"{{ pr.manager_comment }}"</div>
-            {% endif %}
-          </div>
-        </div>
-
-        <div class="d-flex gap-3">
-          <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0"
-                style="width:24px;height:24px;background:#EEF2F6;color:var(--pf-muted);font-size:12px;">3</span>
-          <div>
-            <div class="fw-semibold">Finance approval</div>
+            <div class="fw-semibold">Waiting for {{ stage_label }} decision</div>
             <div class="small text-muted">
-              {% if pr.requires_finance_approval %}Required because amount &gt; $5,000{% else %}Not required (&le; $5,000){% endif %}
+              {{ route_text }}
             </div>
           </div>
         </div>
+        {% endif %}
+
+        {% if pr.status == 'APPROVED' %}
+        <div class="small text-muted"><i class="bi bi-arrow-right-circle me-1"></i>Approved. Next: Procurement compares quotations and orders.</div>
+        {% elif pr.status == 'ORDERED' %}
+        <div class="small text-muted"><i class="bi bi-box-seam me-1"></i>Ordered from {{ pr.selected_supplier.name }}. Next: Procurement confirms delivery.</div>
+        {% elif pr.status == 'COMPLETED' %}
+        <div class="small text-muted"><i class="bi bi-patch-check me-1"></i>Delivered {{ pr.delivered_at|date:"d M Y" }} and completed.</div>
+        {% endif %}
       </div>
     </div>
   </div>
 </div>
 
-<!-- Bottom Card: Your Decision (Figma Screen 5) -->
-{% if "Line Manager" in user_groups or "Finance / Exec" in user_groups or "Admin" in user_groups %}
-<div class="pf-card p-4">
-  <h2 class="pf-h2 mb-1">Your decision</h2>
-  <p class="small text-muted mb-3">Add a comment. A comment is required to reject or return a request.</p>
+{% if evaluation %}
+<div class="pf-card p-4 mb-4">
+  <h2 class="pf-h2 mb-2">Supplier rating after delivery</h2>
+  <p class="mb-1"><strong>{{ evaluation.supplier.name }}</strong> scored <strong>{{ evaluation.score_out_of_100 }} / 100</strong>
+    (delivery {{ evaluation.delivery_rating }}, quality {{ evaluation.quality_rating }}, price {{ evaluation.price_rating }}, responsiveness {{ evaluation.responsiveness_rating }}; each out of 5).</p>
+  {% if evaluation.comment %}<p class="small fst-italic mb-0">"{{ evaluation.comment }}"</p>{% endif %}
+  <p class="small text-muted mb-0 mt-1">Weights: delivery 30%, quality 30%, price 20%, responsiveness 20%. Rated by {{ evaluation.rated_by }}.</p>
+</div>
+{% endif %}
 
+{% if can_decide %}
+<div class="pf-card p-4">
+  <h2 class="pf-h2 mb-1">Your decision ({{ stage_label }})</h2>
+  <p class="small text-muted mb-3">Add a comment. A comment is required to reject or return a request.</p>
   <form method="post">
     {% csrf_token %}
+    <input type="hidden" name="action" value="decide">
     <div class="mb-3">
-      <textarea name="comment" rows="3" class="form-control pf-input"
-                placeholder="Approved budget confirmed for new starters...">{{ pr.manager_comment }}</textarea>
+      <label for="comment" class="pf-label mb-1">Comment</label>
+      <textarea id="comment" name="comment" rows="3" class="form-control pf-input" placeholder="Budget confirmed for new starters..."></textarea>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
-      <button type="submit" name="decision" value="APPROVED" class="btn btn-pf-approve">
-        <i class="bi bi-check-lg me-1"></i>Approve
-      </button>
-      <button type="submit" name="decision" value="RETURNED" class="btn btn-pf-secondary">
-        Return for changes
-      </button>
-      <button type="submit" name="decision" value="REJECTED" class="btn btn-pf-reject">
-        Reject
-      </button>
-      <span class="small text-muted ms-md-2">
-        <i class="bi bi-clock-history me-1"></i>Every decision is saved with your name, date and time.
-      </span>
+      <button type="submit" name="decision" value="APPROVED" class="btn btn-pf-approve"><i class="bi bi-check-lg me-1"></i>Approve</button>
+      <button type="submit" name="decision" value="RETURNED" class="btn btn-pf-secondary">Return for changes</button>
+      <button type="submit" name="decision" value="REJECTED" class="btn btn-pf-reject">Reject</button>
+      <span class="small text-muted ms-md-2"><i class="bi bi-clock-history me-1"></i>Every decision is saved with your name, date and time.</span>
     </div>
+  </form>
+</div>
+{% elif block_reason and "Line Manager" in user_groups or block_reason and "Finance / Exec" in user_groups or block_reason and "Admin" in user_groups %}
+<div class="pf-info-banner"><i class="bi bi-info-circle-fill me-2"></i>{{ block_reason }}</div>
+{% endif %}
+
+{% if can_resubmit %}
+<div class="pf-card p-4 mt-4">
+  <h2 class="pf-h2 mb-1">Returned for changes</h2>
+  <p class="small text-muted mb-3">{{ pr.manager_comment|default:"The approver asked for changes." }}</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="resubmit">
+    <button type="submit" class="btn btn-pf-primary">Resubmit for approval</button></form>
+</div>
+{% endif %}
+
+{% if can_deliver %}
+<div class="pf-card p-4 mt-4">
+  <h2 class="pf-h2 mb-1">Confirm delivery and rate {{ pr.selected_supplier.name }}</h2>
+  <p class="small text-muted mb-3">Rate each item from 1 (poor) to 5 (excellent). This completes the request.</p>
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="deliver">
+    {{ rating_form.non_field_errors }}
+    <div class="row g-3 mb-3">
+      {% for f in rating_form %}{% if f.name != "comment" %}
+      <div class="col-6 col-md-3"><label for="{{ f.id_for_label }}" class="pf-label mb-1">{{ f.label }}</label>{{ f }}{{ f.errors }}</div>
+      {% endif %}{% endfor %}
+      <div class="col-12"><label for="{{ rating_form.comment.id_for_label }}" class="pf-label mb-1">Comment (optional)</label>{{ rating_form.comment }}</div>
+    </div>
+    <button type="submit" class="btn btn-pf-approve"><i class="bi bi-box-seam me-1"></i>Confirm delivery</button>
   </form>
 </div>
 {% endif %}

@@ -34,8 +34,8 @@
   <div class="col-6 col-lg-3">
     <div class="pf-card p-3 h-100">
       <div class="small text-muted fw-medium mb-1">Avg. turnaround</div>
-      <div class="fw-bold fs-4">1.6 days</div>
-      <div class="small" style="color: var(--pf-success);">Down from 4.2 days</div>
+      <div class="fw-bold fs-4">{% if avg_turnaround_days != None %}{{ avg_turnaround_days }} days{% else %}&mdash;{% endif %}</div>
+      <div class="small text-muted">Submission to decision, all requests</div>
     </div>
   </div>
 </div>
@@ -80,6 +80,7 @@
           <th>Department</th>
           <th>Amount</th>
           <th>Required By</th>
+          <th>Waiting for</th>
           <th>Flag</th>
           <th class="text-end">Action</th>
         </tr>
@@ -95,6 +96,7 @@
             <td class="text-muted">{{ pr.department }}</td>
             <td class="fw-semibold">${{ pr.estimated_cost|floatformat:2 }}</td>
             <td class="text-muted">{{ pr.required_by|date:"d M Y"|default:"—" }}</td>
+            <td><span class="small fw-medium">{{ pr.stage_label|default:"—" }}</span></td>
             <td>
               {% if pr.sla_flag == "OVERDUE" %}
                 <span class="pf-chip chip-overdue">Overdue</span>
@@ -112,7 +114,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="7" class="text-center py-4 text-muted">No pending requests awaiting approval.</td></tr>
+          <tr><td colspan="8" class="text-center py-4 text-muted">No pending requests awaiting approval.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -121,6 +123,6 @@
 
 <div class="pf-info-banner">
   <i class="bi bi-info-circle-fill me-2"></i>
-  Requests above $5,000 go to Finance for a second approval after you approve them.
+  Requests above $5,000 need two approvals: the Line Manager first, then Finance. You cannot approve your own request. A Line Manager's own request goes straight to Finance.
 </div>
 {% endblock %}

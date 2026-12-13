@@ -1,10 +1,14 @@
 from decimal import Decimal
+from django.utils import timezone
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Sum, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from .forms import PurchaseRequestForm, SupplierForm
+from . import workflow
+from .forms import DeliveryRatingForm, PurchaseRequestForm, QuotationForm, SupplierForm
 from .models import AuditLog, PurchaseRequest, Quotation, Supplier
+from .workflow import WorkflowError
 from .navigation import role_required
 
 
@@ -33,13 +37,17 @@ def my_requests(request):
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
     category = request.GET.get("category", "").strip()
+    department = request.GET.get("department", "").strip()
 
     if q:
         qs = qs.filter(Q(code__icontains=q) | Q(title__icontains=q))
     if status:
-        qs = qs.filter(status=status)
+        # a comma list lets the dashboard drill into "approved spend" (APPROVED,ORDERED,COMPLETED)
+        qs = qs.filter(status__in=[s for s in status.split(",") if s])
     if category:
         qs = qs.filter(category=category)
+    if department:
+        qs = qs.filter(department=department)
 
     all_reqs = PurchaseRequest.objects.all()
     total_count = all_reqs.count()
@@ -75,6 +83,8 @@ def request_create(request):
             pr.requester_name = request.user.get_full_name() or request.user.username
             action = request.POST.get("action", "submit")
             pr.status = "DRAFT" if action == "draft" else "SUBMITTED"
+            if pr.status == "SUBMITTED":
+                pr.submitted_at = timezone.now()
             uploaded_note = request.POST.get("attachment_label", "").strip()
             if uploaded_note:
                 pr.attachment_names = uploaded_note
@@ -97,7 +107,10 @@ def request_create(request):
 
 @role_required("Line Manager", "Finance / Exec", "Admin")
 def approval_queue(request):
-    qs = PurchaseRequest.objects.filter(status="SUBMITTED")
+    """Requests waiting for THIS user's decision: the Line Manager sees stage-1 requests, Finance sees stage-2.
+    Admin sees everything that is pending (read-only: Admin cannot decide)."""
+    groups = set(request.user.groups.values_list("name", flat=True))
+    qs = PurchaseRequest.objects.filter(status="SUBMITTED").prefetch_related("approvals")
     q = request.GET.get("q", "").strip()
     dept = request.GET.get("dept", "").strip()
     flag = request.GET.get("flag", "").strip()
@@ -109,21 +122,32 @@ def approval_queue(request):
     if flag:
         qs = qs.filter(sla_flag=flag)
 
-    pending_all = PurchaseRequest.objects.filter(status="SUBMITTED")
-    pending_count = pending_all.count()
-    overdue_count = pending_all.filter(sla_flag="OVERDUE").count()
-    total_value = pending_all.aggregate(s=Sum("estimated_cost"))["s"] or Decimal("0")
+    def mine(pr):
+        stage = workflow.current_stage(pr)
+        pr.stage_label = workflow.STAGE_LABEL.get(stage, "")
+        if "Admin" in groups and not ({"Line Manager", "Finance / Exec"} & groups):
+            return True
+        return stage is not None and workflow.STAGE_GROUP[stage] in groups and not workflow.is_own_request(request.user, pr)
+
+    queue = [pr for pr in qs if mine(pr)]
+    pending_count = len(queue)
+    overdue_count = sum(1 for pr in queue if pr.sla_flag == "OVERDUE")
+    total_value = sum((pr.estimated_cost for pr in queue), Decimal("0"))
     departments = sorted(set(PurchaseRequest.objects.values_list("department", flat=True)))
+
+    from .analytics import build_dashboard, parse_filters  # real turnaround figure (no hard-coded number)
+    avg_days = build_dashboard(parse_filters({}))["avg_turnaround_days"]
 
     return render(
         request,
         "procurement/approval_queue.html",
         {
-            "queue": qs,
+            "queue": queue,
             "pending_count": pending_count,
             "overdue_count": overdue_count,
             "total_value": total_value,
             "departments": departments,
+            "avg_turnaround_days": avg_days,
         },
     )
 
@@ -131,28 +155,70 @@ def approval_queue(request):
 @login_required
 def request_detail(request, code):
     pr = get_object_or_404(PurchaseRequest, code=code)
+    groups = set(request.user.groups.values_list("name", flat=True))
     attachments = [a.strip() for a in (pr.attachment_names or "").split(",") if a.strip()]
+    rating_form = DeliveryRatingForm()
 
     if request.method == "POST":
-        decision = request.POST.get("decision")
-        comment = request.POST.get("comment", "").strip()
+        action = request.POST.get("action", "decide")
+        try:
+            if action == "decide":
+                pr = workflow.decide(request.user, code, request.POST.get("decision"), request.POST.get("comment", ""))
+                messages.success(request, f"{pr.code} marked as {pr.get_status_display()}."
+                                 if pr.status != "SUBMITTED" else f"{pr.code} approved by you; it now needs Finance approval.")
+                if pr.status == "SUBMITTED":   # first stage done, Finance still to decide: show the timeline
+                    return redirect("request_detail", code=pr.code)
+                return redirect("approval_queue")
+            if action == "resubmit":
+                pr = workflow.resubmit(request.user, code)
+                messages.success(request, f"{pr.code} resubmitted for approval.")
+                return redirect("request_detail", code=pr.code)
+            if action == "deliver":
+                if not ({"Procurement", "Admin"} & groups):
+                    raise PermissionDenied("Only Procurement can confirm delivery.")
+                rating_form = DeliveryRatingForm(request.POST)
+                if rating_form.is_valid():
+                    data = dict(rating_form.cleaned_data)
+                    comment = data.pop("comment")
+                    pr, ev = workflow.confirm_delivery(request.user, code, data, comment)
+                    messages.success(request, f"{pr.code} completed. Supplier rated {ev.score_out_of_100}/100.")
+                    return redirect("request_detail", code=pr.code)
+        except WorkflowError as exc:
+            messages.error(request, str(exc))
+        pr = get_object_or_404(PurchaseRequest, code=code)
 
-        if decision in {"RETURNED", "REJECTED"} and not comment:
-            messages.error(request, "A comment is required to reject or return a request for changes.")
-        elif decision in {"APPROVED", "RETURNED", "REJECTED"}:
-            pr.status = decision
-            pr.manager_comment = comment
-            pr.save()
-            label_map = {
-                "APPROVED": "Approved purchase request",
-                "RETURNED": "Returned request for changes",
-                "REJECTED": "Rejected purchase request",
-            }
-            _log(request, label_map[decision], f"{pr.code} ({pr.title})", comment or "Approved within budget threshold.")
-            messages.success(request, f"{pr.code} marked as {pr.get_status_display()}.")
-            return redirect("approval_queue")
-
-    return render(request, "procurement/request_detail.html", {"pr": pr, "attachments": attachments})
+    stage = workflow.current_stage(pr)
+    can_decide, block_reason = False, ""
+    if stage:
+        try:
+            workflow.check_can_decide(request.user, pr)
+            can_decide = True
+        except WorkflowError as exc:
+            block_reason = str(exc)
+    timeline = []
+    for a in pr.approvals.filter(submission_round=pr.submission_round):
+        timeline.append(a)
+    return render(
+        request,
+        "procurement/request_detail.html",
+        {
+            "pr": pr,
+            "attachments": attachments,
+            "stage": stage,
+            "stage_label": workflow.STAGE_LABEL.get(stage, ""),
+            "route_text": workflow.describe_route(pr),
+            "can_decide": can_decide,
+            "block_reason": block_reason,
+            "approvals": timeline,
+            "history": pr.approvals.all(),
+            "manager_done": any(a.stage == "MANAGER" and a.decision == "APPROVED" for a in timeline),
+            "finance_done": any(a.stage == "FINANCE" and a.decision == "APPROVED" for a in timeline),
+            "can_resubmit": pr.status == "RETURNED" and workflow.is_own_request(request.user, pr),
+            "can_deliver": pr.status == "ORDERED" and bool({"Procurement", "Admin"} & groups),
+            "rating_form": rating_form,
+            "evaluation": getattr(pr, "evaluation", None),
+        },
+    )
 
 
 @role_required("Procurement", "Admin")
@@ -241,57 +307,53 @@ def supplier_status(request, pk):
 
 @role_required("Procurement", "Admin")
 def quotation_scorecard(request):
-    # Pick request with quotations (default PR-1042)
-    req_code = request.GET.get("pr", "PR-1042")
-    pr = PurchaseRequest.objects.filter(code=req_code).first() or PurchaseRequest.objects.first()
-    quotations = list(pr.quotations.select_related("supplier").all()) if pr else []
+    """Compare quotations for one request, add quotations, and award the order (needs 2+ quotes)."""
+    candidates = list(
+        PurchaseRequest.objects.filter(Q(status="APPROVED") | Q(quotations__isnull=False)).distinct()
+        .prefetch_related("quotations").order_by("-id")
+    )
+    candidates.sort(key=lambda r: (r.status != "APPROVED" or not r.quotations.all(), r.status != "APPROVED"))
+    req_code = request.GET.get("pr", "").strip()
+    pr = next((r for r in candidates if r.code == req_code), None) or (candidates[0] if candidates else None)
 
-    # Sort descending by weighted_total so top score is rank #1
-    quotations_sorted = sorted(quotations, key=lambda q: q.weighted_total, reverse=True)
-    top_quote = quotations_sorted[0] if quotations_sorted else None
-
+    quotation_form = QuotationForm(purchase_request=pr)
     if request.method == "POST" and pr:
-        selected_id = request.POST.get("selected_quote_id")
-        deviation_reason = request.POST.get("deviation_reason", "").strip()
-        chosen = next((q for q in quotations_sorted if str(q.id) == str(selected_id)), None)
+        action = request.POST.get("action", "award")
+        try:
+            if action == "add_quote":
+                quotation_form = QuotationForm(request.POST, purchase_request=pr)
+                if quotation_form.is_valid():
+                    q = workflow.add_quotation(request.user, pr, {
+                        k: v for k, v in quotation_form.cleaned_data.items()})
+                    messages.success(request, f"Quotation from {q.supplier.name} added to {pr.code}.")
+                    return redirect(f"{request.path}?pr={pr.code}")
+            else:
+                pr, chosen = workflow.award(request.user, pr.code, request.POST.get("selected_quote_id"),
+                                            request.POST.get("deviation_reason", ""))
+                messages.success(request, f"Supplier {chosen.supplier.name} confirmed for {pr.code} (Status -> Ordered).")
+                return redirect("request_detail", code=pr.code)   # next step: confirm delivery
+        except WorkflowError as exc:
+            messages.error(request, str(exc))
+        pr = PurchaseRequest.objects.get(pk=pr.pk)
 
-        if not chosen:
-            messages.error(request, "Please select a supplier quotation before confirming.")
-        elif top_quote and chosen.id != top_quote.id and not deviation_reason:
-            messages.error(
-                request,
-                f"Deviation rule: {chosen.supplier.name} ({chosen.weighted_total}) is ranked below "
-                f"{top_quote.supplier.name} ({top_quote.weighted_total}). A written justification is mandatory.",
-            )
-        else:
-            for q in quotations_sorted:
-                q.is_selected = (q.id == chosen.id)
-                q.save()
-            pr.selected_supplier = chosen.supplier
-            pr.deviation_reason = deviation_reason
-            pr.status = "ORDERED"
-            pr.save()
-            note = f"Selected {chosen.supplier.name} (Score: {chosen.weighted_total}/5.00, Price: ${chosen.quoted_price:,.2f})."
-            if deviation_reason:
-                note += f" Deviation reason: {deviation_reason}"
-            _log(request, "Awarded supplier quotation", f"{pr.code} ({pr.title})", note)
-            messages.success(request, f"Supplier {chosen.supplier.name} confirmed for {pr.code} (Status -> Ordered).")
-            return redirect("quotation_list")
-
-    requests_with_quotes = PurchaseRequest.objects.filter(quotations__isnull=False).distinct()
+    quotations = list(pr.quotations.select_related("supplier").all()) if pr else []
+    quotations_sorted = sorted(quotations, key=lambda q: q.weighted_total, reverse=True)
     return render(
         request,
         "suppliers/quotation_scorecard.html",
         {
             "pr": pr,
             "quotations": quotations_sorted,
-            "top_quote": top_quote,
-            "requests_with_quotes": requests_with_quotes,
+            "top_quote": quotations_sorted[0] if quotations_sorted else None,
+            "requests_with_quotes": candidates,
+            "quotation_form": quotation_form,
+            "min_quotes": workflow.MIN_QUOTATIONS,
+            "can_order": bool(pr and pr.status == "APPROVED" and len(quotations_sorted) >= workflow.MIN_QUOTATIONS),
         },
     )
 
 
-@role_required("Line Manager", "Procurement", "Finance / Exec", "Admin")
+@role_required("Finance / Exec", "Admin")
 def audit_log(request):
     logs = AuditLog.objects.all()[:50]
     return render(request, "procurement/audit_log.html", {"logs": logs})
