@@ -3,32 +3,41 @@
 A Django web app for purchase requests, two-stage approval, supplier quotation scoring, ordering,
 delivery rating and a management dashboard. Built for ICT727 Capstone (KOI).
 
-## Quick start (Windows + XAMPP MySQL)
+## Quick start
 
-1. Start **MySQL** in the XAMPP control panel. In phpMyAdmin create an empty database `procureflow`
-   (collation `utf8mb4_unicode_ci`) and a user, or use `root` with no password locally.
-2. In the project folder:
+The default database is **SQLite**, so a fresh clone runs with no database server and no
+configuration. In the project folder:
+
+```
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py seed_users
+python manage.py seed_demo_data            # optional: demo requests for the dashboard
+python manage.py runserver
+```
+
+Open http://127.0.0.1:8000/ and sign in with one of the accounts below.
+
+### Running on MySQL / MariaDB instead (optional)
+
+1. Uncomment `mysqlclient` in `requirements.txt` and install it.
+2. Start **MySQL** in the XAMPP control panel. In phpMyAdmin create an empty database
+   `procureflow` (collation `utf8mb4_unicode_ci`) and a user, or use `root` with no password
+   locally.
+3. Copy `.env.example` to `.env`, set `DB_ENGINE=mysql` and fill in the credentials. The
+   same values can be set as environment variables instead:
    ```
-   python -m venv venv
-   venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
-3. Set the database details (defaults in `procureflow_site/settings.py`: name `procureflow`, user `procureflow`,
-   host `127.0.0.1`, port `3306`). Override with environment variables, for example:
-   ```
+   set DB_ENGINE=mysql
    set DB_NAME=procureflow
    set DB_USER=root
    set DB_PASSWORD=
    ```
-   To use the old SQLite file instead, run `set DB_ENGINE=sqlite`.
-4. Create tables and test data:
-   ```
-   python manage.py migrate
-   python manage.py seed_users
-   python manage.py seed_demo_data            # optional: ~500 demo requests for the dashboard
-   python manage.py runserver
-   ```
-5. Open http://127.0.0.1:8000/ and sign in.
+4. Run `migrate`, `seed_users` and `runserver` as above.
+
+Note: Django 6.x requires MariaDB 10.11+ or MySQL 8.0.11+. The MariaDB bundled with older
+XAMPP builds (10.4) is refused at startup; check with `mysql --version` before switching.
 
 ## Test accounts (password `Pass1234!`)
 
@@ -64,7 +73,7 @@ delivery rating and a management dashboard. Built for ICT727 Capstone (KOI).
 ```
 python manage.py test tests
 ```
-(`set DB_ENGINE=sqlite` first if MySQL is not running; MySQL users need CREATE privilege for the test database.)
+Runs against SQLite by default. On MySQL the database user needs CREATE privilege for the test database.
 
 ## Layout
 

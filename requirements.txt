@@ -1,2 +1,5 @@
 Django>=5.0,<6.2
-mysqlclient>=2.2
+
+# Only needed when DB_ENGINE=mysql. The default database is SQLite, which needs
+# no extra package. Uncomment this line if you are running against MySQL/MariaDB.
+# mysqlclient>=2.2

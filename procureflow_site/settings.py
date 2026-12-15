@@ -62,21 +62,23 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "procureflow_site.wsgi.application"
 
-# MySQL / MariaDB (XAMPP). Credentials come from the .env file, not from Git.
-# Set DB_ENGINE=sqlite in the terminal to temporarily use the old db.sqlite3.
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": os.environ.get("DB_NAME", "procureflow"),
-        "USER": os.environ.get("DB_USER", "procureflow"),
-        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
-        "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
-        "PORT": os.environ.get("DB_PORT", "3306"),
-        "OPTIONS": {"charset": "utf8mb4"},
+# SQLite by default, so a fresh clone runs with no database server and no .env file.
+# For MySQL / MariaDB (XAMPP), set DB_ENGINE=mysql and supply the credentials below,
+# either in .env (kept out of Git) or as environment variables. MySQL also needs the
+# mysqlclient package, which is commented out of requirements.txt.
+if os.environ.get("DB_ENGINE", "sqlite").lower() == "mysql":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": os.environ.get("DB_NAME", "procureflow"),
+            "USER": os.environ.get("DB_USER", "procureflow"),
+            "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+            "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+            "PORT": os.environ.get("DB_PORT", "3306"),
+            "OPTIONS": {"charset": "utf8mb4"},
+        }
     }
-}
-
-if os.environ.get("DB_ENGINE") == "sqlite":
+else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
