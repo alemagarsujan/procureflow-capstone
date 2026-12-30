@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -18,9 +20,42 @@ def _load_env_file():
 
 _load_env_file()
 
-SECRET_KEY = "django-insecure-procureflow-figma-uikit-dev-key"
-DEBUG = True
-ALLOWED_HOSTS = ["*"]
+def _env_bool(name, default):
+    """Read a boolean from the environment: 1/true/yes/on are true, anything else false."""
+    return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
+
+
+# Development defaults, so a fresh clone still runs with no configuration.
+# For a real deployment set DEBUG=0 and supply SECRET_KEY and ALLOWED_HOSTS.
+DEBUG = _env_bool("DEBUG", True)
+
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "SECRET_KEY must be set in the environment when DEBUG is off. "
+            "Generate one with: python -c \"from django.core.management.utils import "
+            "get_random_secret_key as k; print(k())\""
+        )
+    # Only ever used locally; never relied on when DEBUG is off.
+    SECRET_KEY = "django-insecure-procureflow-local-development-key"
+
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
+if not ALLOWED_HOSTS:
+    if not DEBUG:
+        raise ImproperlyConfigured("ALLOWED_HOSTS must be set in the environment when DEBUG is off.")
+    ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]", "testserver"]
+
+# HTTPS-only protections. Enabled whenever DEBUG is off; left off locally so the
+# development server still works over plain http.
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000  # 1 year
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

@@ -39,6 +39,28 @@ Open http://127.0.0.1:8000/ and sign in with one of the accounts below.
 Note: Django 6.x requires MariaDB 10.11+ or MySQL 8.0.11+. The MariaDB bundled with older
 XAMPP builds (10.4) is refused at startup; check with `mysql --version` before switching.
 
+## Deployment settings
+
+Local development needs no configuration: `DEBUG` is on, a development-only `SECRET_KEY`
+is used and `ALLOWED_HOSTS` covers localhost.
+
+For a real deployment set these in the environment (or `.env`):
+
+| Variable | Notes |
+|---|---|
+| `DEBUG=0` | Turns on the HTTPS protections below |
+| `SECRET_KEY` | Required when `DEBUG=0`; startup fails without it |
+| `ALLOWED_HOSTS` | Required when `DEBUG=0`; comma-separated |
+
+With `DEBUG=0` the app enables `SECURE_SSL_REDIRECT`, HSTS for one year, and secure
+session and CSRF cookies. `python manage.py check --deploy` then reports no issues.
+
+Generate a key with:
+
+```
+python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"
+```
+
 ## Test accounts (password `Pass1234!`)
 
 | Username | Person | Role |
